@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wander With Suzy</title>
+<meta name="description" content="Storie da ogni angolo del mondo: il blog di viaggi di Suzy.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23FF6B6B' stroke='%232D6A4F' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Elsie+Swash+Caps:wght@900&amp;family=Figtree:wght@400;600;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous">
+<style>
+  :root {
+    --cream: #FFF8F0;
+    --coral: #FF6B6B;
+    --green: #2D6A4F;
+    --ink: #14322A;       /* verde molto scuro per il testo */
+    --white: #FFFFFF;
+    --display: "Elsie Swash Caps", Georgia, serif;
+    --gutter: clamp(20px, 5vw, 64px);
+    --bar: 68px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; }
+  html { scroll-padding-top: calc(var(--bar) + 24px); -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: "Figtree", system-ui, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  img { display: block; max-width: 100%; }
+  h1, h2, h3 { color: var(--green); line-height: 1.12; text-wrap: balance; }
+  h1, h2 { font-family: var(--display); font-weight: 900; font-variant-ligatures: none; }
+  h2 { font-size: clamp(2rem, 4.6vw, 3.25rem); }
+  .wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: var(--gutter); }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 3px; border-radius: 4px; }
+
+  /* Navigazione fissa */
+  .bar { position: sticky; top: 0; z-index: 1100; background: var(--cream); box-shadow: 0 1px 0 rgb(45 106 79 / 0.16); }
+  .bar nav { height: var(--bar); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .bar a { text-decoration: none; white-space: nowrap; }
+  .brand { font-family: var(--display); font-weight: 900; font-size: 1.35rem; color: var(--green); }
+  .bar ul { display: flex; gap: clamp(14px, 3vw, 36px); list-style: none; padding: 0; }
+  .bar li a {
+    display: block;
+    padding: 10px 2px 7px;
+    color: var(--green);
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+    transition: border-color 0.25s;
+  }
+  .bar li a:hover, .bar li a[aria-current] { border-color: var(--coral); }
+  .bar li a[aria-current] { font-weight: 800; }
+
+  /* Link corallo */
+  .more {
+    display: inline-block;
+    color: var(--coral);
+    font-weight: 800;
+    font-size: 1.0625rem;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+    transition: color 0.2s;
+  }
+
+  /* Schede dei post */
+  .posts { display: grid; gap: clamp(24px, 3vw, 40px); }
+  .post {
+    display: flex;
+    flex-direction: column;
+    background: var(--white);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgb(20 50 42 / 0.06);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .post:hover { transform: scale(1.02); box-shadow: 0 22px 48px rgb(20 50 42 / 0.24); }
+  .post .thumb { overflow: hidden; }
+  .post .thumb img { display: block; transition: transform 0.3s ease; }
+  .post:hover .thumb img { transform: scale(1.05); }
+  .post img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+  .post div { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 22px 24px 26px; }
+  .post h3 { font-size: 1.4rem; font-weight: 800; }
+  .post time { margin-top: 6px; font-size: 0.95rem; color: var(--green); }
+  .post p { margin: 12px 0 18px; }
+  .post .more { margin-top: auto; }
+  .post .more:hover { color: var(--green); }
+
+  /* Piè di pagina */
+  .site-foot { padding-block: 36px; border-top: 3px solid var(--green); background: var(--cream); color: var(--green); }
+  .site-foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; }
+  .site-foot small { font-size: 0.95rem; }
+  .social { display: flex; gap: 10px; padding: 0; list-style: none; }
+  .social a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--coral); transition: background-color 0.2s, color 0.2s, transform 0.2s; }
+  .social a:hover, .social a:focus-visible { background: var(--coral); color: var(--white); transform: translateY(-2px); }
+  .social svg { width: 24px; height: 24px; }
+  .to-top { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; font-weight: 600; color: var(--green); text-decoration: none; }
+  .to-top span { display: inline-block; transition: transform 0.2s ease-out; }
+  .to-top:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .to-top:hover span { transform: translateY(-3px); }
+  @media (max-width: 600px) { .site-foot .wrap { flex-direction: column; text-align: center; } }
+
+  /* Hero */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    align-items: center;
+    gap: clamp(28px, 5vw, 72px);
+    padding-block: clamp(32px, 5vw, 72px);
+  }
+  .hero h1 { font-size: clamp(3.5rem, 9.6vw, 8.5rem); line-height: 0.95; }
+  .hero h1 span { display: block; }
+  .hero p { margin-top: 26px; font-size: clamp(1.25rem, 2.2vw, 1.65rem); line-height: 1.35; }
+  .route { display: block; width: min(100%, 460px); height: auto; margin-top: 30px; }
+  .hero img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 999px 999px 18px 18px; }
+
+  /* Mappa: il mare ha lo stesso colore della pagina */
+  .atlas { padding-top: clamp(40px, 6vw, 80px); }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .filters button {
+    min-height: 46px;
+    padding: 8px 22px;
+    border: 2px solid var(--green);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .filters button:hover { background: var(--green); color: var(--cream); }
+  .filters button[aria-pressed="true"] { background: var(--coral); border-color: var(--coral); color: var(--ink); }
+  #map { height: clamp(440px, 62vh, 640px); margin-top: 20px; background: var(--cream); font: inherit; isolation: isolate; }
+  .map-error { padding: 40px var(--gutter); text-align: center; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .pin { display: grid; place-items: center; }
+  .pin::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border: 3px solid var(--white);
+    border-radius: 50%;
+    background: var(--coral);
+    box-shadow: 0 2px 8px rgb(20 50 42 / 0.45);
+    transition: transform 0.2s ease-out;
+  }
+  .pin:hover::before, .pin:focus-visible::before, .pin.active::before { transform: scale(1.35); }
+
+  /* Gruppi di segnaposto vicini */
+  .cluster { display: grid; place-items: center; }
+  .cluster b {
+    display: grid; place-items: center;
+    width: 40px; height: 40px;
+    border: 3px solid var(--coral);
+    border-radius: 50%;
+    background: var(--green);
+    color: var(--cream);
+    font: 800 1.05rem/1 "Figtree", system-ui, sans-serif;
+    box-shadow: 0 0 0 5px rgb(255 107 107 / 0.25), 0 2px 8px rgb(20 50 42 / 0.4);
+    transition: transform 0.2s ease-out;
+  }
+  .cluster:hover b, .cluster:focus-visible b { transform: scale(1.12); }
+
+  /* Prima comparsa: i segnaposto cadono uno alla volta con un piccolo rimbalzo */
+  #map.waiting .pin::before, #map.waiting .cluster b { opacity: 0; }
+  #map.entering .pin::before, #map.entering .cluster b { animation: drop 0.8s ease-out var(--delay, 0ms) backwards; }
+  @keyframes drop {
+    0%   { opacity: 0; transform: translateY(-38px) scale(0.7); }
+    50%  { opacity: 1; transform: translateY(0) scale(1.08, 0.88); }
+    70%  { transform: translateY(-8px) scale(0.97, 1.04); }
+    88%  { transform: translateY(0) scale(1.02, 0.97); }
+    100% { transform: none; }
+  }
+
+  /* Scheda a comparsa */
+  .leaflet-popup-content-wrapper { padding: 0; overflow: hidden; border-radius: 16px; background: var(--ink); color: var(--cream); box-shadow: 0 6px 20px rgb(20 50 42 / 0.18), 0 1px 3px rgb(20 50 42 / 0.12); }
+  .leaflet-popup-tip { background: var(--ink); box-shadow: none; }
+  .leaflet-popup-content { width: 280px !important; margin: 0; font: 400 1rem/1.5 "Figtree", system-ui, sans-serif; }
+  .place img { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 16px 16px 0 0; background: var(--green); }
+  .place div { padding: 16px 20px 18px; }
+  .place h3 { color: var(--white); font: 800 1.25rem/1.2 "Figtree", system-ui, sans-serif; }
+  .leaflet-popup-content .place p { margin: 6px 0 12px; font-size: 0.875rem; line-height: 1.5; color: rgb(255 248 240 / 0.85); }
+  .leaflet-container a.more { color: var(--coral); font-weight: 700; font-size: 0.95rem; text-decoration: none; }
+  .leaflet-container a.more span { display: inline-block; transition: transform 0.2s ease-out; }
+  .leaflet-container a.more:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .leaflet-container a.more:hover span { transform: translateX(4px); }
+  .leaflet-container a.leaflet-popup-close-button {
+    top: 10px; right: 10px;
+    display: grid; place-items: center;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: var(--coral);
+    color: var(--white);
+    font: 700 18px/1 system-ui, sans-serif;
+    box-shadow: 0 1px 4px rgb(20 50 42 / 0.3);
+    transition: transform 0.15s ease-out;
+  }
+  .leaflet-container a.leaflet-popup-close-button:hover, .leaflet-container a.leaflet-popup-close-button:focus-visible { background: var(--coral); color: var(--white); transform: scale(1.12); }
+  .leaflet-bar { border: 0 !important; }
+  .leaflet-container .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; background: var(--green); color: var(--cream); border-color: var(--cream); }
+  .leaflet-container .leaflet-bar a:hover { background: var(--ink); color: var(--cream); }
+  .leaflet-container .leaflet-control-attribution { background: var(--cream); color: var(--ink); }
+  .leaflet-container .leaflet-control-attribution a { color: var(--green); }
+  .leaflet-tooltip { border: 0; background: var(--ink); color: var(--cream); font: 600 0.95rem "Figtree", system-ui, sans-serif; }
+  .leaflet-tooltip-top::before { border-top-color: var(--ink); }
+
+  /* Ultimi post */
+  .latest { padding-block: clamp(56px, 8vw, 112px) clamp(40px, 6vw, 80px); }
+  .latest .posts { margin-top: 32px; grid-template-columns: repeat(3, 1fr); }
+
+  @media (max-width: 960px) { .latest .posts { grid-template-columns: 1fr 1fr; } .latest .post:last-child { grid-column: 1 / -1; } .latest .post:last-child img { aspect-ratio: 2 / 1; } }
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; }
+    .hero img { aspect-ratio: 1; }
+    .latest .posts { grid-template-columns: 1fr; }
+    .latest .post:last-child img { aspect-ratio: 3 / 2; }
+  }
+
+  @media (max-width: 560px) {
+    .bar .brand { font-size: 1.15rem; white-space: normal; line-height: 1; max-width: 6em; }
+    .bar nav { gap: 10px; }
+    .bar ul { gap: 14px; }
+    .bar li a { font-size: 0.975rem; }
+  }
+  @media (max-width: 350px) { .bar .brand { font-size: 0.975rem; } }
+  /* Comparsa allo scorrimento (la classe la aggiunge lo script: senza JavaScript tutto resta visibile) */
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
+  .reveal.shown { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .post:hover, .post:hover .thumb img { transform: none; }
+  }
+</style>
+</head>
+<body id="inizio">
+
+<header class="bar">
+  <nav class="wrap" aria-label="Principale">
+    <a class="brand" href="index.html">Wander With Suzy</a>
+    <ul>
+      <li><a href="index.html" aria-current="page">Home</a></li>
+      <li><a href="blog.html">Blog</a></li>
+      <li><a href="about.html">Chi siamo</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div>
+      <h1><span>Wander</span> <span>With Suzy</span></h1>
+      <p>Storie da ogni angolo del mondo</p>
+      <svg class="route" viewBox="0 0 460 70" fill="none" aria-hidden="true">
+        <path d="M14 48C70 -6 120 4 160 36S260 78 310 38 400 8 444 24" stroke="#2D6A4F" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11"/>
+        <circle cx="14" cy="50" r="10" fill="#FF6B6B"/><circle cx="446" cy="24" r="10" fill="#FF6B6B"/>
+      </svg>
+    </div>
+    <!-- SEGNAPOSTO: sostituire con una foto di Suzy in viaggio -->
+    <img src="https://picsum.photos/id/211/960/1200" alt="Barche colorate ormeggiate in un porto" width="960" height="1200">
+  </section>
+
+  <section class="atlas" aria-labelledby="atlas-title">
+    <div class="wrap">
+      <h2 id="atlas-title">Dove sono stata</h2>
+      <div class="filters" role="group" aria-label="Filtra le destinazioni">
+        <button type="button" data-filter="Tutti" aria-pressed="true">Tutti</button>
+        <button type="button" data-filter="Cultura" aria-pressed="false">Cultura</button>
+        <button type="button" data-filter="Cibo" aria-pressed="false">Cibo</button>
+        <button type="button" data-filter="Avventura" aria-pressed="false">Avventura</button>
+      </div>
+      <p class="sr-only" id="map-status" aria-live="polite"></p>
+    </div>
+    <div id="map" role="region" aria-label="Mappa delle destinazioni"></div>
+  </section>
+
+  <section class="latest wrap" aria-labelledby="latest-title">
+    <h2 id="latest-title">Ultimi post dal blog</h2>
+    <div class="posts">
+      <article class="post">
+        <figure class="thumb"><img src="https://picsum.photos/id/322/900/600" alt="" width="900" height="600" loading="lazy"></figure>
+        <div>
+          <h3>Lisbona a piedi, senza una meta</h3>
+          <time datetime="2026-11-28">28 novembre 2026</time>
+          <p>Ho lasciato la mappa a casa e ho seguito le salite. In cima a ogni vicolo c’era un motivo per fermarsi, quasi sempre con la cannella sopra.</p>
+          <a class="more" href="blog.html#lisbona" aria-label="Leggi di più: Lisbona a piedi, senza una meta">Leggi di più</a>
+        </div>
+      </article>
+      <article class="post">
+        <figure class="thumb"><img src="https://picsum.photos/id/218/900/600" alt="" width="900" height="600" loading="lazy"></figure>
+        <div>
+          <h3>Bali prima che si svegli</h3>
+          <time datetime="2026-11-14">14 novembre 2026</time>
+          <p>La sveglia alle quattro sembra una pessima idea finché il sole non arriva sulle risaie. Poi resta solo da decidere: tempio o tavola da surf.</p>
+          <a class="more" href="blog.html#bali" aria-label="Leggi di più: Bali prima che si svegli">Leggi di più</a>
+        </div>
+      </article>
+      <article class="post">
+        <figure class="thumb"><img src="https://picsum.photos/id/195/900/600" alt="" width="900" height="600" loading="lazy"></figure>
+        <div>
+          <h3>Attraversare la strada ad Hanoi</h3>
+          <time datetime="2026-10-30">30 ottobre 2026</time>
+          <p>Il trucco è camminare piano e non fermarsi mai. Il premio è uno sgabello di plastica, una ciotola di pho e tutto il quartiere intorno.</p>
+          <a class="more" href="blog.html#hanoi" aria-label="Leggi di più: Attraversare la strada ad Hanoi">Leggi di più</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <small>© 2025 Wander With Suzy</small>
+    <!-- SEGNAPOSTO: sostituire con gli indirizzi dei profili di Suzy -->
+    <ul class="social">
+      <li><a href="https://www.instagram.com/" aria-label="Suzy su Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a></li>
+      <li><a href="https://www.youtube.com/" aria-label="Suzy su YouTube"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.1V8.9L15.5 12l-5.8 3.1Z"/></svg></a></li>
+      <li><a href="https://x.com/" aria-label="Suzy su X (Twitter)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 2.5h3.3l-7.2 8.2 8.5 10.8h-6.6l-5.2-6.7-5.9 6.7H1.4l7.7-8.8L1 2.5h6.8l4.7 6.1 5.3-6.1Zm-1.2 17.1h1.8L6.6 4.3H4.6l12 15.3Z"/></svg></a></li>
+    </ul>
+    <a class="to-top" href="#inizio">Torna all’inizio <span aria-hidden="true">↑</span></a>
+  </div>
+</footer>
+<script>
+  // Ritorno in cima morbido (immediato se le animazioni sono ridotte)
+  document.querySelector('.to-top').addEventListener('click', (event) => {
+    event.preventDefault();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    document.querySelector('.bar .brand')?.focus({ preventScroll: true });
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+</script>
+<script>
+  // Gli elementi compaiono scorrendo, uno dopo l'altro
+  {
+    const STEP = 110;   // millisecondi tra un elemento e il successivo
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const items = [...document.querySelectorAll(
+      'main h1, main h1 + p, .hero .route, .hero img, main h2, .filters, #map, .post, .bio p, .stats dl > div, .news form'
+    )].filter((el) => el.matches('.post') || !el.closest('.post'));
+
+    if (!still && 'IntersectionObserver' in window) {
+      const finish = (el) => {
+        el.classList.remove('reveal', 'shown');   // tornano gli effetti al passaggio del mouse
+        el.style.removeProperty('transition-delay');
+      };
+      const observer = new IntersectionObserver((entries) => {
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => entry.target)
+          .sort((a, b) => {
+            const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+            return Math.abs(ra.top - rb.top) > 8 ? ra.top - rb.top : ra.left - rb.left;
+          })
+          .forEach((el, i) => {
+            observer.unobserve(el);
+            const delay = Math.min(i, 8) * STEP;
+            el.style.transitionDelay = `${delay}ms`;
+            el.classList.add('shown');
+            setTimeout(() => finish(el), delay + 700);
+          });
+      }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+
+      items.forEach((el) => {
+        el.classList.add('reveal');
+        observer.observe(el);
+      });
+
+      // Dopo un salto (link interno, tasto Fine) mostra subito ciò che è rimasto sopra lo schermo
+      let ticking = false;
+      addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          document.querySelectorAll('.reveal:not(.shown)').forEach((el) => {
+            if (el.getBoundingClientRect().bottom > 0) return;
+            observer.unobserve(el);
+            el.classList.add('shown');
+            setTimeout(() => finish(el), 700);
+          });
+        });
+      }, { passive: true });
+    }
+  }
+</script>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js" integrity="sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=" crossorigin="anonymous"></script>
+<script>
+  // "Base" è la città di partenza: compare solo con il filtro "Tutti"
+  const PLACES = [
+    {
+      "id": "lisbona",
+      "paese": "Portogallo",
+      "atlante": "Portugal",
+      "citta": "Lisbona",
+      "pos": [
+        38.7223,
+        -9.1393
+      ],
+      "testo": "Dove tutto è iniziato. Pastéis de nata e tramonti all’ora d’oro.",
+      "categoria": "Base",
+      "foto": "https://picsum.photos/id/322/560/320"
+    },
+    {
+      "id": "bali",
+      "paese": "Indonesia",
+      "atlante": "Indonesia",
+      "citta": "Bali",
+      "pos": [
+        -8.3405,
+        115.092
+      ],
+      "testo": "Terrazze di riso all’alba, incenso dei templi e surf.",
+      "categoria": "Avventura",
+      "foto": "https://picsum.photos/id/218/560/320"
+    },
+    {
+      "id": "hanoi",
+      "paese": "Vietnam",
+      "atlante": "Vietnam",
+      "citta": "Hanoi",
+      "pos": [
+        21.0278,
+        105.8342
+      ],
+      "testo": "Moto, pho fumante e la magia del centro storico.",
+      "categoria": "Cibo",
+      "foto": "https://picsum.photos/id/195/560/320"
+    },
+    {
+      "id": "santorini",
+      "paese": "Grecia",
+      "atlante": "Greece",
+      "citta": "Santorini",
+      "pos": [
+        36.3932,
+        25.4615
+      ],
+      "testo": "Cupole blu e tramonti da sogno.",
+      "categoria": "Cultura",
+      "foto": "https://picsum.photos/id/49/560/320"
+    },
+    {
+      "id": "tokyo",
+      "paese": "Giappone",
+      "atlante": "Japan",
+      "citta": "Tokyo",
+      "pos": [
+        35.6762,
+        139.6503
+      ],
+      "testo": "Fiori di ciliegio e un bellissimo caos controllato.",
+      "categoria": "Cultura",
+      "foto": "https://picsum.photos/id/301/560/320"
+    },
+    {
+      "id": "amalfi",
+      "paese": "Italia",
+      "atlante": "Italy",
+      "citta": "Costiera Amalfitana",
+      "pos": [
+        40.634,
+        14.6027
+      ],
+      "testo": "Alberi di limoni, strade a strapiombo sulla scogliera e l’acqua più blu che ci sia.",
+      "categoria": "Cultura",
+      "foto": "https://picsum.photos/id/271/560/320"
+    },
+    {
+      "id": "marrakech",
+      "paese": "Marocco",
+      "atlante": "Morocco",
+      "citta": "Marrakech",
+      "pos": [
+        31.6295,
+        -7.9811
+      ],
+      "testo": "I souk, i colori, la gloriosa follia.",
+      "categoria": "Avventura",
+      "foto": "https://picsum.photos/id/261/560/320"
+    },
+    {
+      "id": "bangkok",
+      "paese": "Thailandia",
+      "atlante": "Thailand",
+      "citta": "Bangkok",
+      "pos": [
+        13.7563,
+        100.5018
+      ],
+      "testo": "Il paradiso dello street food. Ogni angolo è un nuovo sapore.",
+      "categoria": "Cibo",
+      "foto": "https://picsum.photos/id/292/560/320"
+    }
+  ];
+
+  const mapEl = document.getElementById('map');
+  const statusEl = document.getElementById('map-status');
+
+  function mapError() {
+    mapEl.insertAdjacentHTML('beforebegin', '<p class="map-error">La mappa non è disponibile. Controlla la connessione e ricarica la pagina.</p>');
+  }
+
+  if (window.L) initMap(); else { mapEl.hidden = true; mapEl.style.display = 'none'; mapError(); }
+
+  function initMap() {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const world = L.latLngBounds([-58, -180], [84, 190]);
+    const map = L.map(mapEl, {
+      zoomControl: false,
+      zoomSnap: 0.25,
+      scrollWheelZoom: false,          // la rotellina continua a scorrere la pagina
+      dragging: !L.Browser.mobile,     // su telefono un dito scorre la pagina, due dita muovono la mappa
+      maxZoom: 6,
+      zoomAnimation: !still,
+      fadeAnimation: !still,
+    });
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+    L.control.zoom({ position: 'bottomright', zoomInTitle: 'Ingrandisci', zoomOutTitle: 'Riduci' }).addTo(map);
+
+    map.on('dragend', () => map.panInsideBounds(world));
+
+    // Clic su un segnaposto: volo fluido fino al livello 6, poi si apre la scheda
+    const FOCUS_ZOOM = 6;
+    const group = L.markerClusterGroup({
+      maxClusterRadius: 50,
+      disableClusteringAtZoom: 5,      // da vicino ogni segnaposto è sempre separato
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: false,
+      spiderfyOnMaxZoom: false,
+      animate: !still,
+      iconCreateFunction: (cluster) => {
+        const count = cluster.getChildCount();
+        return L.divIcon({ className: 'cluster', html: `<b>${count}</b>`, iconSize: [48, 48] });
+      },
+    }).addTo(map);
+    // Clic su un gruppo: avvicinamento fluido finché si scompone
+    group.on('clusterclick', (event) => {
+      map.closePopup();
+      const options = { padding: [70, 70], maxZoom: 5 };
+      if (still) map.fitBounds(event.layer.getBounds(), { ...options, animate: false });
+      else map.flyToBounds(event.layer.getBounds(), { ...options, duration: 1.2 });
+    });
+    group.on('clustermouseover', (event) => event.layer.bindTooltip(`${event.layer.getChildCount()} destinazioni`, { direction: 'top' }).openTooltip());
+    let pending = null;
+    map.on('moveend', () => {
+      if (!pending || Math.abs(map.getZoom() - FOCUS_ZOOM) > 0.01) return;
+      const { marker, popup } = pending;
+      pending = null;
+      if (group.hasLayer(marker)) popup.setLatLng(marker.getLatLng()).openOn(map);
+    });
+    map.on('dragstart', () => { pending = null; });
+
+    function focusOn(marker, popup) {
+      map.closePopup();
+      // Il segnaposto finisce sotto il centro, così la scheda che si apre sopra resta visibile
+      const lift = Math.min(190, map.getSize().y * 0.32);
+      const target = map.unproject(map.project(marker.getLatLng(), FOCUS_ZOOM).subtract([0, lift]), FOCUS_ZOOM);
+      const arrived = Math.abs(map.getZoom() - FOCUS_ZOOM) < 0.01
+        && map.project(map.getCenter(), FOCUS_ZOOM).distanceTo(map.project(target, FOCUS_ZOOM)) < 2;
+      if (arrived) { popup.setLatLng(marker.getLatLng()).openOn(map); return; }
+      pending = { marker, popup };
+      if (still) map.setView(target, FOCUS_ZOOM, { animate: false });
+      else map.flyTo(target, FOCUS_ZOOM, { duration: 1.8 });
+    }
+
+    const markers = PLACES.map((place) => {
+      const marker = L.marker(place.pos, {
+        icon: L.divIcon({ className: 'pin', iconSize: [40, 40], popupAnchor: [0, -12], tooltipAnchor: [0, -14] }),
+        riseOnHover: true,
+      });
+      marker.on('add', () => marker.getElement().setAttribute('aria-label', `${place.citta}, ${place.paese}`));
+      marker.bindTooltip(place.citta, { direction: 'top' });
+      const popup = L.popup({ minWidth: 280, maxWidth: 280, autoPanPadding: [16, 16], offset: [0, -12] }).setContent(`
+        <article class="place">
+          <img src="${place.foto}" alt="${place.citta}" width="280" height="180">
+          <div>
+            <h3>${place.paese}</h3>
+            <p>${place.testo}</p>
+            <a class="more" href="blog.html#${place.id}">Leggi di più <span aria-hidden="true">→</span></a>
+          </div>
+        </article>`);
+      marker.on('click', () => focusOn(marker, popup));
+      marker.on('keypress', (event) => { if (event.originalEvent.key === 'Enter') focusOn(marker, popup); });
+      popup.on('add', () => {
+        marker.closeTooltip();
+        marker.getElement()?.classList.add('active');
+        popup.getElement().querySelector('.leaflet-popup-close-button').setAttribute('aria-label', 'Chiudi');
+      });
+      popup.on('remove', () => marker.getElement()?.classList.remove('active'));
+      return { place, marker };
+    });
+
+    let visible = markers;
+    function frame(animate) {
+      const bounds = L.latLngBounds(visible.map(({ place }) => place.pos));
+      const options = { paddingTopLeft: [40, 48], paddingBottomRight: [72, 48], maxZoom: 4 };
+      if (animate && !still) map.flyToBounds(bounds, { ...options, duration: 0.9 });
+      else map.fitBounds(bounds, { ...options, animate: false });
+    }
+
+    function applyFilter(filter, animate) {
+      pending = null;
+      map.closePopup();
+      visible = markers.filter(({ place }) => filter === 'Tutti' || place.categoria === filter);
+      group.clearLayers();
+      group.addLayers(visible.map(({ marker }) => marker));
+      frame(animate);
+      statusEl.textContent = `${visible.length} destinazioni sulla mappa`;
+    }
+
+    frame(false);
+    map.setMinZoom(Math.max(0, Math.floor(map.getZoom() - 0.5)));   // intero: il plugin dei gruppi non gestisce minimi frazionari
+    applyFilter('Tutti', false);
+
+    // Entrata scaglionata: parte quando la mappa diventa visibile, da ovest a est
+    if (!still && 'IntersectionObserver' in window) {
+      mapEl.classList.add('waiting');
+      const watcher = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        watcher.disconnect();
+        const icons = [...mapEl.querySelectorAll('.pin, .cluster')]
+          .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+        icons.forEach((icon, i) => icon.style.setProperty('--delay', `${i * 140}ms`));
+        mapEl.classList.replace('waiting', 'entering');
+        setTimeout(() => {
+          mapEl.classList.remove('entering');
+          icons.forEach((icon) => icon.style.removeProperty('--delay'));
+        }, icons.length * 140 + 900);
+      }, { threshold: 0.4 });
+      watcher.observe(mapEl);
+    }
+
+    const buttons = document.querySelectorAll('.filters button');
+    buttons.forEach((button) => button.addEventListener('click', () => {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      applyFilter(button.dataset.filter, true);
+    }));
+
+    let width = mapEl.clientWidth;
+    map.on('resize', () => {
+      if (mapEl.clientWidth === width) return;
+      width = mapEl.clientWidth;
+      map.setMinZoom(0);
+      frame(false);
+      map.setMinZoom(Math.max(0, Math.floor(map.getZoom() - 0.5)));   // intero: il plugin dei gruppi non gestisce minimi frazionari
+      group.clearLayers();                                           // ricalcola i gruppi per il nuovo minimo
+      group.addLayers(visible.map(({ marker }) => marker));
+    });
+
+    // Ricuce i confini che attraversano il 180° meridiano (es. Russia orientale)
+    function unwrap(ring) {
+      let shift = 0;
+      return ring.map(([lon, lat], i) => {
+        if (i) {
+          const step = lon - ring[i - 1][0];
+          if (step > 180) shift -= 360;
+          if (step < -180) shift += 360;
+        }
+        return [lon + shift, lat];
+      });
+    }
+    function stitch(collection) {
+      collection.features.forEach(({ geometry }) => {
+        if (geometry?.type === 'Polygon') geometry.coordinates = geometry.coordinates.map(unwrap);
+        if (geometry?.type === 'MultiPolygon') geometry.coordinates = geometry.coordinates.map((polygon) => polygon.map(unwrap));
+      });
+      return collection;
+    }
+
+    // Paesi disegnati da dati Natural Earth; quelli visitati sono in verde bosco
+    const visited = new Set(PLACES.map((place) => place.atlante));
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json')
+      .then((response) => { if (!response.ok) throw new Error(response.status); return response.json(); })
+      .then((atlas) => {
+        L.geoJSON(stitch(topojson.feature(atlas, atlas.objects.countries)), {
+          interactive: false,
+          filter: (feature) => feature.properties.name !== 'Antarctica',
+          style: (feature) => ({
+            fillColor: visited.has(feature.properties.name) ? '#2D6A4F' : '#C9DCCB',
+            fillOpacity: 1,
+            color: '#FFF8F0',
+            weight: 0.8,
+          }),
+          attribution: 'Dati: <a href="https://www.naturalearthdata.com">Natural Earth</a>',
+        }).addTo(map);
+      })
+      .catch(mapError);
+  }
+</script>
+</body>
+</html>
